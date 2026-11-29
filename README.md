@@ -17,7 +17,18 @@ Simply type what you want to visualize, build, or modify in natural language. Po
 
 ## 🚀 Highlights & Features
 
-### 💬 Multi-Turn Conversational Memory & Context
+### 💬 Interactive Chat Drawer & Didactic Explanations (v1.2.0)
+- **Intelligent Response Splitting**: Didactic explanations, design decisions, and math breakdowns appear neatly inside the expandable Chat Drawer, while executable p5.js code is injected directly into the CodeMirror 6 editor without manual copy-pasting.
+- **Pure Conversational & Q&A Mode**: Ask theoretical questions, discuss mathematical concepts (*"How does a Galton board demonstrate the central limit theorem?"*, *"How does Perlin noise work in p5.js?"*), or get API advice. The assistant answers directly in the chat **without** altering your existing sketch code.
+- **Compact & Collapsible**: Open or close the Chat Drawer with a click on the chat pill (`💬`) or dedicated toggle button. An unread pulse badge alerts you whenever an explanation is ready.
+- **Synchronized Undo**: Reverting code via `↩ Undo` automatically synchronizes the chat thread and dialogue memory.
+
+### ⚙️ Configurable Output Tokens (up to 65k) & Error Healing (v1.1.0)
+- **Configurable Max Tokens**: Switch between 8,192 (Standard), 16,384 (Recommended), 32,768 (Large sketches), and **65,536 tokens** (Maximum) directly in settings (⚙) to generate extensive sketches without cutoff.
+- **Automatic Fallback Cascade**: If a specific model rejects higher token configurations, the extension automatically retries with a safe fallback to ensure uninterrupted generation.
+- **1-Click Console Error Healing**: Automatically captures p5.js runtime and syntax errors from the browser console. Click **"In Prompt einfügen"** to auto-generate a targeted fix with one click.
+
+### 🔄 Multi-Turn Conversational Memory & Context
 - **Zero-Friction Context Switching**: Automatically detects whether you are starting fresh on a blank canvas or iterating on an existing sketch.
 - **True Multi-Turn Dialog**: Gemini remembers prior iteration turns (*"Make it neon green"*, *"Slow down the particle flow"*, *"Add a bounce effect when the user clicks"*).
 - **New Chat Reset (`×`)**: Clear conversational memory with a single click to start a new sketch with a clean context.
@@ -57,15 +68,15 @@ Simply type what you want to visualize, build, or modify in natural language. Po
 
 ## 🧠 Technical Deep-Dive: Token Limits & Large Sketches
 
-### Understanding the 8,192 Output Token Ceiling
+### Configurable Output Token Limits (8,192 up to 65,536 Tokens)
 
 | Parameter | Google Gemini Limit | Impact on p5.js Sketches |
 | :--- | :--- | :--- |
 | **Input Context** | Up to 1,000,000 tokens | Massive: Gemini can easily read existing sketches containing thousands of lines of code. |
-| **Output Token Limit** | **8,192 tokens** (~500–600 lines) | The maximum response size is strictly capped per API generation call. |
+| **Output Token Limit** | **Configurable: 8k, 16k, 32k, or 65,536 tokens** | Scale output capacity up to 65k tokens for large creative coding projects, shaders, and extensive simulations. |
 
-#### Why can sketches truncate around 600 lines?
-To guarantee complete code integrity, p5.js Vibe Coder instructs Gemini to always output the **entire, self-contained, immediately runnable sketch**. As a sketch grows beyond 500 to 600 lines (including complex math, comments, and nested brackets), the generated output can hit the strict **8,192 token limit**, causing the Google API to terminate generation mid-stream (`finishReason: "MAX_TOKENS"`).
+#### Why can sketches truncate on default settings?
+To guarantee complete code integrity, p5.js Vibe Coder instructs Gemini to always output the **entire, self-contained, immediately runnable sketch**. As a sketch grows beyond several hundred lines (including complex math, comments, and nested brackets), the generated output can exceed standard token limits if set too low. In version 1.1.0+, you can increase the limit up to **65,536 tokens** in the settings menu (⚙).
 
 #### Built-in Truncation Safeguards:
 1. **Truncation Detection**: The extension monitors the Gemini response payload for `finishReason === 'MAX_TOKENS'`.
