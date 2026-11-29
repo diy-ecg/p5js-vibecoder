@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy - p5.js Vibe Coder</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #ed225d;
+      --accent-subtle: rgba(237, 34, 93, 0.15);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.65;
+      margin: 0;
+      padding: 40px 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      max-width: 780px;
+      width: 100%;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 36px 40px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+    h1, h2, h3, h4 {
+      color: #ffffff;
+      margin-top: 1.4em;
+      margin-bottom: 0.5em;
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 26px;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    h1 .badge {
+      font-size: 14px;
+      background: var(--accent-subtle);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .date {
+      color: var(--text-muted);
+      font-size: 13px;
+      margin-bottom: 24px;
+    }
+    a {
+      color: #38bdf8;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    ul {
+      padding-left: 20px;
+    }
+    li {
+      margin-bottom: 6px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0;
+      font-size: 13.5px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: left;
+    }
+    th {
+      background: rgba(255, 255, 255, 0.04);
+      color: #ffffff;
+    }
+    .highlight-box {
+      background: var(--accent-subtle);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 14px 18px;
+      margin: 18px 0;
+    }
+    .lang-toggle {
+      margin-top: 36px;
+      padding-top: 24px;
+      border-top: 1px dashed var(--border);
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: #38bdf8;
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>
+      <span>p5.js Vibe Coder</span>
+      <span class="badge">Privacy Policy</span>
+    </h1>
+    <div class="date">Last updated: November 29, 2026</div>
+
+    <p>
+      <strong>p5.js Vibe Coder</strong> is a free, open-source browser extension designed to assist creative coders with generating and refining p5.js sketches directly inside the official <a href="https://editor.p5js.org/" target="_blank" rel="noopener noreferrer">p5.js Web Editor</a>.
+    </p>
+
+    <div class="highlight-box">
+      <strong>Privacy-by-Design Principles:</strong>
+      <ul style="margin: 8px 0 0 0; padding-left: 18px;">
+        <li><strong>No tracking or telemetry</strong>: Zero analytics cookies, trackers, or behavioral profiling.</li>
+        <li><strong>No intermediate developer servers</strong>: Communication occurs strictly between your browser and the Google Gemini API.</li>
+        <li><strong>Local data storage only</strong>: Your API key and preferences are stored exclusively on your device.</li>
+        <li><strong>No data sale or monetization</strong>: Your prompts, code, and keys are never sold or rented.</li>
+      </ul>
+    </div>
+
+    <h2>1. Information We Process</h2>
+    <h3>a. User-Entered Prompts and Code</h3>
+    <p>
+      When you submit a prompt using the Vibe Coder HUD, your natural-language instruction and the current sketch code from your active p5.js editor tab are packaged and transmitted <strong>directly from your browser</strong> to the Google Gemini API (<code>https://generativelanguage.googleapis.com/</code>). Neither your prompt nor your code passes through any servers owned, operated, or accessed by the developers of this extension.
+    </p>
+
+    <h3>b. API Keys</h3>
+    <p>
+      Your Google Gemini API key is stored <strong>exclusively in your browser's private local storage</strong> (<code>chrome.storage.local</code>). It is never shared with, transmitted to, or viewable by the extension author. It is strictly used in the <code>Authorization</code> header of direct requests to the Google Gemini API.
+    </p>
+
+    <h3>c. Settings and Prompt History</h3>
+    <p>
+      Your preferences (selected AI model, interface language, max output tokens, auto-start toggle) and your recent prompt history (up to 50 entries) are kept strictly within your browser's local storage. You can clear your prompt history at any time by clicking the <strong>"Clear"</strong> button inside the History drawer.
+    </p>
+
+    <h2>2. Permissions Justification</h2>
+    <p>In accordance with the Chrome Web Store Developer Program Policies, the extension requests only the minimum necessary permissions:</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Permission</th>
+          <th>Justification</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>storage</code></td>
+          <td>Stores your API key, UI preferences (model, language, max tokens, auto-start), and prompt history locally on your computer.</td>
+        </tr>
+        <tr>
+          <td><code>https://editor.p5js.org/*</code></td>
+          <td>Required to display the floating HUD on the p5.js Web Editor, read existing sketch code, and insert generated code.</td>
+        </tr>
+        <tr>
+          <td><code>https://generativelanguage.googleapis.com/*</code></td>
+          <td>Required to send prompts and receive generated p5.js code directly from the Google Gemini API.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Third-Party Services</h2>
+    <p>
+      This extension connects directly to the <strong>Google Gemini API</strong> (Google LLC) to process prompts and generate p5.js code. Data sent to Google is subject to:
+    </p>
+    <ul>
+      <li><a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a></li>
+      <li><a href="https://policies.google.com/terms/generative-ai" target="_blank" rel="noopener noreferrer">Google Generative AI Additional Terms of Service</a></li>
+    </ul>
+
+    <h2>4. Data Sharing and Sale</h2>
+    <ul>
+      <li>We <strong>do not sell, rent, trade, or monetize</strong> any user data.</li>
+      <li>We <strong>do not transfer</strong> user data to data brokers or advertising partners.</li>
+      <li>We <strong>do not use</strong> your data for creditworthiness evaluations or lending purposes.</li>
+    </ul>
+
+    <h2>5. Data Retention and Deletion</h2>
+    <p>
+      All user data (API key, settings, prompt history) is stored locally on your device. You can delete your history at any time via <code>🕒 History → Clear</code>, remove your API key in the settings drawer (<code>⚙</code>), or uninstall the extension to permanently purge all stored data.
+    </p>
+
+    <h2>6. Open Source Code & Verification</h2>
+    <p>
+      The complete source code of p5.js Vibe Coder is publicly available and inspectable under the MIT License:<br/>
+      👉 <a href="https://github.com/diy-ecg/p5js-vibecoder" target="_blank" rel="noopener noreferrer">https://github.com/diy-ecg/p5js-vibecoder</a>
+    </p>
+
+    <h2>7. Contact & Responsible Person</h2>
+    <p>
+      <strong>Jens Bongartz</strong><br/>
+      Email: <a href="mailto:info@diy-ecg.org">info@diy-ecg.org</a><br/>
+      GitHub: <a href="https://github.com/diy-ecg/p5js-vibecoder" target="_blank" rel="noopener noreferrer">https://github.com/diy-ecg/p5js-vibecoder</a>
+    </p>
+
+    <div class="lang-toggle">
+      <details>
+        <summary>🇩🇪 Deutsche Fassung der Datenschutzerklärung anzeigen</summary>
+        <div style="margin-top: 14px;">
+          <h3>Datenschutzerklärung für p5.js Vibe Coder</h3>
+          <p><em>Stand: 29. November 2026</em></p>
+          <p>
+            <strong>p5.js Vibe Coder</strong> ist eine kostenlose Open-Source-Browser-Erweiterung für die Erstellung und Bearbeitung von p5.js-Sketches im offiziellen p5.js Web Editor.
+          </p>
+          <ul>
+            <li><strong>Kein Tracking, keine Telemetrie</strong></li>
+            <li><strong>Keine Werbenetzwerke oder Monetarisierung</strong></li>
+            <li><strong>Keine eigenen Zwischen- oder Analysenserver</strong></li>
+          </ul>
+          <h4>1. Datenverarbeitung</h4>
+          <p>Prompts und Code werden direkt vom Browser an die Google Gemini API übertragen. Der API-Key wird ausschließlich lokal im Browser gespeichert (<code>chrome.storage.local</code>).</p>
+          <h4>2. Berechtigungen</h4>
+          <p><code>storage</code> für lokale Speicherung, <code>editor.p5js.org/*</code> für die Editor-Integration, <code>generativelanguage.googleapis.com/*</code> für die Gemini-API.</p>
+          <h4>3. Kontakt</h4>
+          <p>Jens Bongartz &bull; E-Mail: <a href="mailto:info@diy-ecg.org">info@diy-ecg.org</a></p>
+        </div>
+      </details>
+    </div>
+  </div>
+</body>
+</html>
