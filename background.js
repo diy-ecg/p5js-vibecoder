@@ -122,14 +122,17 @@ async function handleGenerateCode({ prompt, currentCode, mode, apiKey, model, ch
       }
 
       const parsed = transformer.parseOpenAiResponse(data);
-      if (!parsed.success || !parsed.code) {
+      if (!parsed.success || (!parsed.code && !parsed.explanation)) {
         lastError = parsed.error || 'Empty response from model';
         continue;
       }
 
       return {
         success: true,
+        hasCode: parsed.hasCode,
         code: parsed.code,
+        explanation: parsed.explanation,
+        rawContent: parsed.rawContent,
         modelUsed: currentModel,
         userInstruction: userInstruction,
         isTruncated: parsed.isTruncated

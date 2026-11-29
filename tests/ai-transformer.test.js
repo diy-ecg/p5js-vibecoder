@@ -1,6 +1,8 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  cleanGeneratedCode,
+  splitResponseContent,
   buildSystemPrompt,
   buildUserInstruction,
   buildOpenAiMessages,
@@ -17,13 +19,105 @@ describe('AI Transformer (OpenAI Compatibility)', () => {
       assert.ok(prompt.includes('p5.js specialist'));
       assert.ok(prompt.includes('createCanvas(400, 400)'));
       assert.ok(prompt.includes('setup() and draw()'));
+      assert.ok(prompt.includes('didactic explanation'));
     });
 
     it('returns German system prompt when lang is de', () => {
       const prompt = buildSystemPrompt('de');
       assert.ok(prompt.includes('p5.js Spezialist'));
       assert.ok(prompt.includes('setup() und draw()'));
-      assert.ok(prompt.includes('AUSSCHLIESSLICH den ausführbaren JavaScript-Code'));
+      assert.ok(prompt.includes('didaktisch hilfreiche Erklärung'));
+    });
+  });
+
+  describe('splitResponseContent', () => {
+    it('returns empty results when rawText is empty or falsy', () => {
+      assert.deepStrictEqual(splitResponseContent(''), { hasCode: false, code: '', explanation: '' });
+      assert.deepStrictEqual(splitResponseContent(null), { hasCode: false, code: '', explanation: '' });
+      assert.deepStrictEqual(splitResponseContent(undefined), { hasCode: false, code: '', explanation: '' });
+    });
+
+    it('separates explanation before code block and the code', () => {
+      const raw = `Hier ist ein bunter Spiral-Sketch:
+\`\`\`javascript
+function setup() {
+  createCanvas(400, 400);
+}
+\`\`\``;
+      const res = splitResponseContent(raw);
+      assert.strictEqual(res.hasCode, true);
+      assert.strictEqual(res.code, 'function setup() {\n  createCanvas(400, 400);\n}');
+      assert.strictEqual(res.explanation, 'Hier ist ein bunter Spiral-Sketch:');
+    });
+
+    it('separates explanation after code block and the code', () => {
+      const raw = `\`\`\`javascript
+function draw() {
+  background(220);
+}
+\`\`\`
+Viel Spaß beim Ausprobieren!`;
+      const res = splitResponseContent(raw);
+      assert.strictEqual(res.hasCode, true);
+      assert.strictEqual(res.code, 'function draw() {\n  background(220);\n}');
+      assert.strictEqual(res.explanation, 'Viel Spaß beim Ausprobieren!');
+    });
+
+    it('combines explanations before and after code block', () => {
+      const raw = `Ich habe die Farbpalette auf HSB umgestellt.
+\`\`\`javascript
+function setup() {
+  colorMode(HSB);
+}
+\`\`\`
+Dadurch wirken die Regenbogenfarben lebendiger.`;
+      const res = splitResponseContent(raw);
+      assert.strictEqual(res.hasCode, true);
+      assert.strictEqual(res.code, 'function setup() {\n  colorMode(HSB);\n}');
+      assert.strictEqual(
+        res.explanation,
+        'Ich habe die Farbpalette auf HSB umgestellt.\n\nDadurch wirken die Regenbogenfarben lebendiger.'
+      );
+    });
+
+    it('handles pure code block without any conversational explanation', () => {
+      const raw = `\`\`\`javascript
+function setup() {
+  createCanvas(400, 400);
+}
+\`\`\``;
+      const res = splitResponseContent(raw);
+      assert.strictEqual(res.hasCode, true);
+      assert.strictEqual(res.code, 'function setup() {\n  createCanvas(400, 400);\n}');
+      assert.strictEqual(res.explanation, '');
+    });
+
+    it('handles truncated code block where closing fence is missing', () => {
+      const raw = `Hier ist der Sketch:
+\`\`\`javascript
+function setup() {
+  createCanvas(400, 400);
+// cut off`;
+      const res = splitResponseContent(raw);
+      assert.strictEqual(res.hasCode, true);
+      assert.strictEqual(res.code, 'function setup() {\n  createCanvas(400, 400);\n// cut off');
+      assert.strictEqual(res.explanation, 'Hier ist der Sketch:');
+    });
+
+    it('identifies pure conversational response without code block', () => {
+      const raw = 'Ein Galtonbrett ist ein vertikales Brett mit versetzten Stiften, das die Binomial- und Normalverteilung demonstriert.';
+      const res = splitResponseContent(raw);
+      assert.strictEqual(res.hasCode, false);
+      assert.strictEqual(res.code, '');
+      assert.strictEqual(res.explanation, raw);
+    });
+
+    it('handles raw code without fences as fallback', () => {
+      const raw = 'function setup() {\n  createCanvas(400, 400);\n}\nfunction draw() {\n  circle(50, 50, 20);\n}';
+      const res = splitResponseContent(raw);
+      assert.strictEqual(res.hasCode, true);
+      assert.strictEqual(res.code, raw);
+      assert.strictEqual(res.explanation, '');
     });
   });
 
@@ -143,9 +237,56 @@ describe('AI Transformer (OpenAI Compatibility)', () => {
 
       const result = parseOpenAiResponse(mockResponse);
       assert.strictEqual(result.success, true);
+      assert.strictEqual(result.hasCode, true);
       assert.strictEqual(result.code, 'function setup() {\n  createCanvas(400, 400);\n}');
+      assert.strictEqual(result.explanation, '');
       assert.strictEqual(result.isTruncated, false);
       assert.strictEqual(result.modelUsed, 'gemini-2.0-flash');
+    });
+
+    it('parses response with both explanation and code block', () => {
+      const mockResponse = {
+        model: 'gemini-2.0-flash',
+        choices: [
+          {
+            message: {
+              role: 'assistant',
+              content: 'Hier ist dein Sketch mit Sinuswellen:\n```javascript\nfunction draw() { background(0); }\n```\nDie Frequenz ist leicht animiert.'
+            },
+            finish_reason: 'stop'
+          }
+        ]
+      };
+
+      const result = parseOpenAiResponse(mockResponse);
+      assert.strictEqual(result.success, true);
+      assert.strictEqual(result.hasCode, true);
+      assert.strictEqual(result.code, 'function draw() { background(0); }');
+      assert.strictEqual(
+        result.explanation,
+        'Hier ist dein Sketch mit Sinuswellen:\n\nDie Frequenz ist leicht animiert.'
+      );
+    });
+
+    it('parses conversational response without any code block', () => {
+      const mockResponse = {
+        model: 'gemini-2.0-flash',
+        choices: [
+          {
+            message: {
+              role: 'assistant',
+              content: 'Ein Galtonbrett veranschaulicht den zentralen Grenzwertsatz.'
+            },
+            finish_reason: 'stop'
+          }
+        ]
+      };
+
+      const result = parseOpenAiResponse(mockResponse);
+      assert.strictEqual(result.success, true);
+      assert.strictEqual(result.hasCode, false);
+      assert.strictEqual(result.code, '');
+      assert.strictEqual(result.explanation, 'Ein Galtonbrett veranschaulicht den zentralen Grenzwertsatz.');
     });
 
     it('detects truncation when finish_reason is length', () => {

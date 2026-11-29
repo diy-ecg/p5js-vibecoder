@@ -22,7 +22,8 @@
   };
   let codeHistory = [];
   let promptHistory = [];
-  let chatSession = []; // Multi-turn conversational memory
+  let chatSession = []; // Multi-turn conversational memory for API
+  let chatMessages = []; // UI chat thread (user prompts & assistant explanations)
   let isGenerating = false;
   let pendingRequests = new Map();
 
@@ -51,10 +52,19 @@
       refreshModelsTitle: 'Verfügbare Modelle für diesen Key prüfen',
       languageLabel: 'Sprache / Language',
       chatIndicatorNew: '💬 Neuer Chat',
-      chatIndicatorNewTitle: 'Erste Nachricht startet einen neuen Dialog',
+      chatIndicatorNewTitle: 'Erste Nachricht startet einen neuen Dialog (Klicken zum Öffnen des Chats)',
       chatIndicatorActive: (n) => `💬 Chat (${n} ${n === 1 ? 'Runde' : 'Runden'})`,
-      chatIndicatorActiveTitle: (n) => `${n} vorherige Chat-${n === 1 ? 'Runde fließt' : 'Runden fließen'} als Kontext mit ein. Klicke × zum Zurücksetzen.`,
+      chatIndicatorActiveTitle: (n) => `${n} vorherige Chat-${n === 1 ? 'Runde fließt' : 'Runden fließen'} als Kontext mit ein. Klicken zum Öffnen, × zum Zurücksetzen.`,
       resetChatTitle: 'Chat-Kontext zurücksetzen',
+      chatHeader: 'Chat & Erklärungen',
+      chatClear: 'Leeren',
+      chatEmpty: 'Noch keine Nachrichten. Stelle eine Frage oder diskutiere Ideen!',
+      chatToggleTitle: 'Chat & Erklärungen anzeigen/ausblenden',
+      badgeCodeUpdated: '✅ Code aktualisiert',
+      badgeChatOnly: '💬 Antwort',
+      badgeCodeTruncated: '⚠️ Gekürzt',
+      defaultCodeExplanation: 'Code generiert und in den Webeditor eingefügt.',
+      statusChatAnswer: '💬 Antwort im Chat-Fenster bereitgestellt.',
       autoStartTitle: 'Auto-Start: Startet das p5.js Skript nach Generierung direkt (on/off)',
       autoStartText: 'Auto-Start',
       historyBtn: (n) => `🕒 Verlauf (${n})`,
@@ -126,10 +136,19 @@
       refreshModelsTitle: 'Check available models for this key',
       languageLabel: 'Language / Sprache',
       chatIndicatorNew: '💬 New Chat',
-      chatIndicatorNewTitle: 'First prompt starts a new conversation',
+      chatIndicatorNewTitle: 'First prompt starts a new conversation (Click to open chat)',
       chatIndicatorActive: (n) => `💬 Chat (${n} ${n === 1 ? 'round' : 'rounds'})`,
-      chatIndicatorActiveTitle: (n) => `${n} previous chat ${n === 1 ? 'round is' : 'rounds are'} included as context. Click × to reset.`,
+      chatIndicatorActiveTitle: (n) => `${n} previous chat ${n === 1 ? 'round is' : 'rounds are'} included as context. Click to open, × to reset.`,
       resetChatTitle: 'Reset chat context',
+      chatHeader: 'Chat & Explanations',
+      chatClear: 'Clear',
+      chatEmpty: 'No messages yet. Ask a question or discuss ideas!',
+      chatToggleTitle: 'Show/hide chat & explanations',
+      badgeCodeUpdated: '✅ Code updated',
+      badgeChatOnly: '💬 Answer',
+      badgeCodeTruncated: '⚠️ Truncated',
+      defaultCodeExplanation: 'Code generated and injected into the web editor.',
+      statusChatAnswer: '💬 Answer provided in chat drawer.',
       autoStartTitle: 'Auto-Start: Automatically runs the p5.js sketch after generation (on/off)',
       autoStartText: 'Auto-Start',
       historyBtn: (n) => `🕒 History (${n})`,
@@ -347,7 +366,7 @@
     }
 
     const parsed = transformer.parseOpenAiResponse(data);
-    if (!parsed.success || !parsed.code) {
+    if (!parsed.success || (!parsed.code && !parsed.explanation)) {
       return { success: false, error: parsed.error || t('noResponseError') };
     }
 
@@ -357,7 +376,10 @@
 
     return {
       success: true,
+      hasCode: parsed.hasCode,
       code: parsed.code,
+      explanation: parsed.explanation,
+      rawContent: parsed.rawContent,
       userInstruction: userInstruction,
       isTruncated: parsed.isTruncated
     };
@@ -410,7 +432,10 @@
           if (res.success) {
             return {
               success: true,
+              hasCode: res.hasCode,
               code: res.code,
+              explanation: res.explanation,
+              rawContent: res.rawContent,
               modelUsed: currentModel,
               userInstruction: res.userInstruction,
               isTruncated: res.isTruncated
@@ -1091,6 +1116,9 @@
             <span id="p5-vibe-chat-indicator" class="p5-vibe-chat-pill" title="${t('chatIndicatorNewTitle')}">${t('chatIndicatorNew')}</span>
           </div>
           <div class="p5-vibe-prompt-tools">
+            <button type="button" class="p5-vibe-btn-chat-toggle" id="p5-vibe-btn-chat-toggle" title="${t('chatToggleTitle')}">
+              💬 <span class="p5-vibe-chat-toggle-badge" id="p5-vibe-chat-unread-badge" style="display: none;"></span>
+            </button>
             <label class="p5-vibe-switch" title="${t('autoStartTitle')}">
               <input type="checkbox" id="p5-vibe-autorun-toggle" checked />
               <span class="p5-vibe-switch-slider"></span>
@@ -1099,6 +1127,23 @@
             <button type="button" class="p5-vibe-btn-history" id="p5-vibe-btn-history" title="${t('historyBtnTitle')}">
               ${t('historyBtn', 0)}
             </button>
+          </div>
+        </div>
+
+        <!-- Chat Drawer (Variante A: Ausklappbarer Dialog & Erklärungen) -->
+        <div class="p5-vibe-chat-drawer" id="p5-vibe-chat-drawer">
+          <div class="p5-vibe-chat-header">
+            <div class="p5-vibe-chat-title-group">
+              <span class="p5-vibe-chat-header-title" id="p5-vibe-chat-header-title">${t('chatHeader')}</span>
+              <span class="p5-vibe-chat-count" id="p5-vibe-chat-count"></span>
+            </div>
+            <div class="p5-vibe-chat-actions">
+              <button type="button" class="p5-vibe-btn-clear-chat" id="p5-vibe-btn-clear-chat" title="${t('resetChatTitle')}">${t('chatClear')}</button>
+              <button type="button" class="p5-vibe-chat-close" id="p5-vibe-btn-chat-close" title="${t('btnInfoCloseTitle')}">×</button>
+            </div>
+          </div>
+          <div class="p5-vibe-chat-messages" id="p5-vibe-chat-messages">
+            <div class="p5-vibe-chat-empty" id="p5-vibe-chat-empty">${t('chatEmpty')}</div>
           </div>
         </div>
 
@@ -1187,6 +1232,14 @@
     const historyList = panel.querySelector('#p5-vibe-history-list');
     const btnClearHistory = panel.querySelector('#p5-vibe-btn-clear-history');
     const chatIndicator = panel.querySelector('#p5-vibe-chat-indicator');
+    const btnChatToggle = panel.querySelector('#p5-vibe-btn-chat-toggle');
+    const chatUnreadBadge = panel.querySelector('#p5-vibe-chat-unread-badge');
+    const chatDrawer = panel.querySelector('#p5-vibe-chat-drawer');
+    const chatMessagesContainer = panel.querySelector('#p5-vibe-chat-messages');
+    const chatHeaderTitle = panel.querySelector('#p5-vibe-chat-header-title');
+    const chatCountEl = panel.querySelector('#p5-vibe-chat-count');
+    const btnClearChat = panel.querySelector('#p5-vibe-btn-clear-chat');
+    const btnChatClose = panel.querySelector('#p5-vibe-btn-chat-close');
     const btnRefreshModels = panel.querySelector('#p5-vibe-btn-refresh-models');
     const modelInfo = panel.querySelector('#p5-vibe-model-info');
     const autoRunToggle = panel.querySelector('#p5-vibe-autorun-toggle');
@@ -1273,6 +1326,150 @@
       }
     };
 
+    function formatMarkdown(text) {
+      if (!text) return '';
+      let escaped = text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+      // Bold: **text**
+      escaped = escaped.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+
+      // Italic: *text* or _text_
+      escaped = escaped.replace(/\*(.*?)\*/g, '<em>$1</em>');
+
+      // Inline code: `code`
+      escaped = escaped.replace(/`([^`]+)`/g, '<code class="p5-vibe-chat-inline-code">$1</code>');
+
+      // Paragraphs and line breaks
+      const paragraphs = escaped.split(/\n\n+/);
+      return paragraphs.map(p => `<p>${p.replace(/\n/g, '<br/>')}</p>`).join('');
+    }
+
+    function getCurrentTime() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function appendChatMessage({ role, text, hasCode = false, isTruncated = false, timestamp = '' }) {
+      chatMessages.push({ role, text, hasCode, isTruncated, timestamp: timestamp || getCurrentTime() });
+      renderChatMessages();
+    }
+
+    function renderChatMessages() {
+      if (!chatMessagesContainer) return;
+      chatMessagesContainer.innerHTML = '';
+
+      if (chatMessages.length === 0) {
+        chatMessagesContainer.innerHTML = `<div class="p5-vibe-chat-empty" id="p5-vibe-chat-empty">${t('chatEmpty')}</div>`;
+        if (chatCountEl) chatCountEl.textContent = '';
+        return;
+      }
+
+      if (chatCountEl) {
+        const assistantCount = chatMessages.filter(m => m.role === 'assistant').length;
+        chatCountEl.textContent = assistantCount > 0 ? `(${assistantCount})` : '';
+      }
+
+      for (const msg of chatMessages) {
+        const bubble = document.createElement('div');
+        bubble.className = `p5-vibe-chat-bubble ${msg.role}`;
+
+        const header = document.createElement('div');
+        header.className = 'p5-vibe-chat-bubble-header';
+
+        const roleSpan = document.createElement('span');
+        roleSpan.style.fontWeight = '600';
+        roleSpan.textContent = msg.role === 'user' ? (config.lang === 'en' ? 'You' : 'Du') : 'Vibe Coder';
+
+        const badgesWrap = document.createElement('div');
+        badgesWrap.style.display = 'inline-flex';
+        badgesWrap.style.alignItems = 'center';
+        badgesWrap.style.gap = '5px';
+
+        if (msg.role === 'assistant') {
+          if (msg.hasCode) {
+            const codeBadge = document.createElement('span');
+            codeBadge.className = 'p5-vibe-chat-badge code';
+            codeBadge.textContent = t('badgeCodeUpdated');
+            badgesWrap.appendChild(codeBadge);
+          } else {
+            const chatBadge = document.createElement('span');
+            chatBadge.className = 'p5-vibe-chat-badge chat';
+            chatBadge.textContent = t('badgeChatOnly');
+            badgesWrap.appendChild(chatBadge);
+          }
+          if (msg.isTruncated) {
+            const truncBadge = document.createElement('span');
+            truncBadge.className = 'p5-vibe-chat-badge trunc';
+            truncBadge.textContent = t('badgeCodeTruncated');
+            badgesWrap.appendChild(truncBadge);
+          }
+        }
+
+        if (msg.timestamp) {
+          const timeSpan = document.createElement('span');
+          timeSpan.style.opacity = '0.7';
+          timeSpan.style.fontSize = '9px';
+          timeSpan.textContent = msg.timestamp;
+          badgesWrap.appendChild(timeSpan);
+        }
+
+        header.appendChild(roleSpan);
+        header.appendChild(badgesWrap);
+        bubble.appendChild(header);
+
+        const content = document.createElement('div');
+        content.className = 'p5-vibe-chat-bubble-content';
+        content.innerHTML = formatMarkdown(msg.text);
+        bubble.appendChild(content);
+
+        chatMessagesContainer.appendChild(bubble);
+      }
+
+      setTimeout(() => {
+        chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight;
+      }, 50);
+    }
+
+    function openChatDrawer() {
+      if (!chatDrawer) return;
+      chatDrawer.classList.add('open');
+      if (btnChatToggle) btnChatToggle.classList.add('active');
+      if (chatUnreadBadge) chatUnreadBadge.style.display = 'none';
+      if (infoDrawer) {
+        infoDrawer.classList.remove('open');
+        if (btnInfo) btnInfo.classList.remove('active');
+      }
+      if (settingsDrawer) {
+        settingsDrawer.classList.remove('open');
+        if (btnSettings) btnSettings.classList.remove('active');
+      }
+      if (historyDrawer) {
+        historyDrawer.classList.remove('open');
+        if (btnHistory) btnHistory.classList.remove('active');
+      }
+      renderChatMessages();
+    }
+
+    function closeChatDrawer() {
+      if (!chatDrawer) return;
+      chatDrawer.classList.remove('open');
+      if (btnChatToggle) btnChatToggle.classList.remove('active');
+    }
+
+    function toggleChatDrawer() {
+      if (!chatDrawer) return;
+      if (chatDrawer.classList.contains('open')) {
+        closeChatDrawer();
+      } else {
+        openChatDrawer();
+      }
+    }
+
     // Apply language across UI dynamically
     function applyLanguage(lang) {
       config.lang = lang === 'de' ? 'de' : 'en';
@@ -1351,6 +1548,15 @@
       updateHistoryButton();
       renderHistoryList();
       updateChatIndicator();
+
+      if (chatHeaderTitle) chatHeaderTitle.textContent = t('chatHeader');
+      if (btnClearChat) {
+        btnClearChat.textContent = t('chatClear');
+        btnClearChat.title = t('resetChatTitle');
+      }
+      if (btnChatToggle) btnChatToggle.title = t('chatToggleTitle');
+      if (btnChatClose) btnChatClose.title = t('btnInfoCloseTitle');
+      renderChatMessages();
 
       const genText = panel.querySelector('#p5-vibe-gen-text');
       if (genText && !isGenerating) genText.textContent = t('btnGenerate');
@@ -1432,6 +1638,9 @@
             historyDrawer.classList.remove('open');
             if (btnHistory) btnHistory.classList.remove('active');
           }
+          if (chatDrawer) {
+            closeChatDrawer();
+          }
         }
       });
     }
@@ -1455,6 +1664,9 @@
         if (historyDrawer) {
           historyDrawer.classList.remove('open');
           if (btnHistory) btnHistory.classList.remove('active');
+        }
+        if (chatDrawer) {
+          closeChatDrawer();
         }
       }
     });
@@ -1601,8 +1813,36 @@
       }
     }
 
+    // Chat Drawer Listeners & Toggles
+    if (chatIndicator) {
+      chatIndicator.addEventListener('click', (e) => {
+        if (e.target.closest('#p5-vibe-btn-reset-chat')) return;
+        toggleChatDrawer();
+      });
+    }
+
+    if (btnChatToggle) {
+      btnChatToggle.addEventListener('click', () => {
+        toggleChatDrawer();
+      });
+    }
+
+    if (btnChatClose) {
+      btnChatClose.addEventListener('click', () => {
+        closeChatDrawer();
+      });
+    }
+
+    if (btnClearChat) {
+      btnClearChat.addEventListener('click', () => {
+        resetChatSession();
+      });
+    }
+
     function resetChatSession() {
       chatSession = [];
+      chatMessages = [];
+      renderChatMessages();
       updateChatIndicator();
       setStatus(t('statusChatReset'), 'info');
     }
@@ -1649,6 +1889,9 @@
         if (settingsDrawer) {
           settingsDrawer.classList.remove('open');
           if (btnSettings) btnSettings.classList.remove('active');
+        }
+        if (chatDrawer) {
+          closeChatDrawer();
         }
         renderHistoryList();
       }
@@ -1733,6 +1976,10 @@
         chatSession.splice(-2, 2);
         updateChatIndicator();
       }
+      if (chatMessages.length >= 2) {
+        chatMessages.splice(-2, 2);
+        renderChatMessages();
+      }
       
       setStatus(t('statusRestoring'), 'loading');
       const success = await setEditorCode(prevCode);
@@ -1796,6 +2043,13 @@
 
       savePromptToHistory(prompt);
 
+      // Record user message in UI chat drawer
+      appendChatMessage({
+        role: 'user',
+        text: prompt,
+        timestamp: getCurrentTime()
+      });
+
       isGenerating = true;
       btnGenerate.disabled = true;
       panel.querySelector('#p5-vibe-gen-icon').innerHTML = '<span class="p5-vibe-spinner"></span>';
@@ -1831,16 +2085,31 @@
           });
         }
 
-        if (response && response.success && response.code) {
+        if (response && response.success && (response.hasCode || response.explanation)) {
           // Keep header badge updated with the exact model used
           if (response.modelUsed) {
             updateModelBadge(response.modelUsed);
           }
 
+          // Record assistant message in UI chat drawer
+          const explanationText = response.explanation || (response.hasCode ? t('defaultCodeExplanation') : '');
+          appendChatMessage({
+            role: 'assistant',
+            text: explanationText,
+            hasCode: Boolean(response.hasCode),
+            isTruncated: Boolean(response.isTruncated),
+            timestamp: getCurrentTime()
+          });
+
           // Record conversational turn in chatSession for multi-turn chat (standard OpenAI format)
+          const assistantTurnContent = response.rawContent || (
+            response.explanation && response.code 
+              ? `${response.explanation}\n\`\`\`javascript\n${response.code}\n\`\`\``
+              : (response.code ? `\`\`\`javascript\n${response.code}\n\`\`\`` : response.explanation)
+          );
           chatSession.push(
             { role: 'user', content: response.userInstruction || prompt },
-            { role: 'assistant', content: `\`\`\`javascript\n${response.code}\n\`\`\`` }
+            { role: 'assistant', content: assistantTurnContent }
           );
           // Keep chat context bounded to last 10 messages (5 exchanges)
           if (chatSession.length > 10) {
@@ -1848,48 +2117,62 @@
           }
           updateChatIndicator();
 
-          // Push previous code onto history for undo
-          if (currentCode && currentCode.trim().length > 0) {
-            codeHistory.push(currentCode);
-            if (codeHistory.length > 20) codeHistory.shift();
-            updateUndoButtonState();
-          }
+          if (response.hasCode && response.code) {
+            // Push previous code onto history for undo
+            if (currentCode && currentCode.trim().length > 0) {
+              codeHistory.push(currentCode);
+              if (codeHistory.length > 20) codeHistory.shift();
+              updateUndoButtonState();
+            }
 
-          // Inject into p5.js editor
-          const setSuccess = await setEditorCode(response.code);
+            // Inject into p5.js editor
+            const setSuccess = await setEditorCode(response.code);
 
-          if (setSuccess) {
-            // Clear prompt field so it is clean for the next idea
+            if (setSuccess) {
+              // Clear prompt field so it is clean for the next idea
+              promptText.value = '';
+              draftPrompt = '';
+              historyNavIndex = -1;
+
+              if (response.isTruncated) {
+                setStatus(t('statusTruncatedWarning', config.maxTokens), 'error');
+              } else if (config.autoRun) {
+                setTimeout(() => {
+                  triggerPlaySketch();
+                }, 100);
+                setTimeout(() => {
+                  triggerPlaySketch();
+                }, 300);
+                const modelNotice = response.modelUsed && response.modelUsed !== config.model 
+                  ? ` (${formatModelName(response.modelUsed)})` 
+                  : '';
+                setStatus(t('statusSuccessRunning', modelNotice), 'success');
+              } else {
+                const modelNotice = response.modelUsed && response.modelUsed !== config.model 
+                  ? ` (${formatModelName(response.modelUsed)})` 
+                  : '';
+                setStatus(t('statusSuccessManual', modelNotice), 'success');
+              }
+
+              // Show unread indicator on chat toggle if drawer is closed and explanation exists
+              if (chatDrawer && !chatDrawer.classList.contains('open') && chatUnreadBadge && response.explanation) {
+                chatUnreadBadge.style.display = 'inline-block';
+              }
+            } else {
+              try {
+                await navigator.clipboard.writeText(response.code);
+                setStatus(t('statusClipboard'), 'error');
+              } catch (clipErr) {
+                setStatus(t('statusInjectError'), 'error');
+              }
+            }
+          } else {
+            // Pure conversational response without code: editor code is untouched!
             promptText.value = '';
             draftPrompt = '';
             historyNavIndex = -1;
-
-            if (response.isTruncated) {
-              setStatus(t('statusTruncatedWarning', config.maxTokens), 'error');
-            } else if (config.autoRun) {
-              setTimeout(() => {
-                triggerPlaySketch();
-              }, 100);
-              setTimeout(() => {
-                triggerPlaySketch();
-              }, 300);
-              const modelNotice = response.modelUsed && response.modelUsed !== config.model 
-                ? ` (${formatModelName(response.modelUsed)})` 
-                : '';
-              setStatus(t('statusSuccessRunning', modelNotice), 'success');
-            } else {
-              const modelNotice = response.modelUsed && response.modelUsed !== config.model 
-                ? ` (${formatModelName(response.modelUsed)})` 
-                : '';
-              setStatus(t('statusSuccessManual', modelNotice), 'success');
-            }
-          } else {
-            try {
-              await navigator.clipboard.writeText(response.code);
-              setStatus(t('statusClipboard'), 'error');
-            } catch (clipErr) {
-              setStatus(t('statusInjectError'), 'error');
-            }
+            openChatDrawer();
+            setStatus(t('statusChatAnswer'), 'success');
           }
         } else {
           const errMsg = response?.error || (config.lang === 'en' ? 'Unknown error during code generation.' : 'Unbekannter Fehler bei der Generierung.');
