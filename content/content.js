@@ -35,10 +35,12 @@
       panelTitle: 'p5.js Vibe Coder',
       pillTitle: 'Klicken zum Öffnen des p5.js Vibe Coder Panels (Alt+V)',
       modelBadgeTitle: (m) => `Aktives Modell: ${m}`,
-      btnInfoTitle: 'Informationen & Kontakt (Version, Lizenz)',
+      btnInfoTitle: 'Informationen & Kontakt (Version, Handbuch, Lizenz)',
       btnInfoCloseTitle: 'Schließen',
       btnSettingsTitle: 'Einstellungen (API-Key & Sprache)',
       btnMinimizeTitle: 'Minimieren',
+      infoManualLabel: 'Handbuch',
+      infoManualLink: 'Benutzerhandbuch ↗',
       infoContactLabel: 'Kontakt / Feedback',
       infoLicenseLabel: 'Lizenz',
       infoLicenseValue: 'MIT License (Open Source)',
@@ -119,10 +121,12 @@
       panelTitle: 'p5.js Vibe Coder',
       pillTitle: 'Click to open p5.js Vibe Coder panel (Alt+V)',
       modelBadgeTitle: (m) => `Active model: ${m}`,
-      btnInfoTitle: 'Information & Contact (Version, License)',
+      btnInfoTitle: 'Information & Contact (Version, Manual, License)',
       btnInfoCloseTitle: 'Close',
       btnSettingsTitle: 'Settings (API Key & Language)',
       btnMinimizeTitle: 'Minimize',
+      infoManualLabel: 'User Manual',
+      infoManualLink: 'Open Manual ↗',
       infoContactLabel: 'Contact / Feedback',
       infoLicenseLabel: 'License',
       infoLicenseValue: 'MIT License (Open Source)',
@@ -1052,6 +1056,10 @@
           </div>
           <div class="p5-vibe-info-body">
             <div class="p5-vibe-info-row">
+              <span class="p5-vibe-info-label" id="p5-vibe-label-manual">${t('infoManualLabel')}</span>
+              <a href="https://diy-ecg.org/p5js-vibecoder/" target="_blank" rel="noopener noreferrer" class="p5-vibe-info-link" id="p5-vibe-link-manual">${t('infoManualLink')}</a>
+            </div>
+            <div class="p5-vibe-info-row">
               <span class="p5-vibe-info-label" id="p5-vibe-label-contact">${t('infoContactLabel')}</span>
               <a href="mailto:info@diy-ecg.org" class="p5-vibe-info-link">info@diy-ecg.org</a>
             </div>
@@ -1481,6 +1489,10 @@
       if (btnMinimize) btnMinimize.title = t('btnMinimizeTitle');
       updateModelBadge(config.model);
 
+      const labelManual = panel.querySelector('#p5-vibe-label-manual');
+      if (labelManual) labelManual.textContent = t('infoManualLabel');
+      const linkManual = panel.querySelector('#p5-vibe-link-manual');
+      if (linkManual) linkManual.textContent = t('infoManualLink');
       const labelContact = panel.querySelector('#p5-vibe-label-contact');
       if (labelContact) labelContact.textContent = t('infoContactLabel');
       const labelLicense = panel.querySelector('#p5-vibe-label-license');
