@@ -1091,8 +1091,8 @@
     panel.id = 'p5-vibe-panel';
     panel.className = 'p5-vibe-hidden';
 
-    const extVersion = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest)
-      ? (chrome.runtime.getManifest()?.version || '1.0.0')
+    const extVersion = (browser && browser.runtime && browser.runtime.getManifest)
+      ? (browser.runtime.getManifest()?.version || '1.0.0')
       : '1.0.0';
 
     panel.innerHTML = `
