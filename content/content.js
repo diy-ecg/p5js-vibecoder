@@ -13,7 +13,7 @@
   // State
   let config = {
     apiKey: '',
-    model: 'gemini-2.0-flash',
+    model: 'gemini-2.5-flash',
     autoRun: true,
     isMinimized: false,
     availableModels: [],
@@ -216,15 +216,77 @@
   }
 
   /**
+   * Normalize legacy/non-existent model IDs without clobbering valid models
+   */
+  function normalizeModelId(modelId) {
+    if (!modelId || typeof modelId !== 'string') return '';
+    const clean = modelId.trim().replace(/^models\//, '');
+    if (clean === 'gemini-3.8-flash') return 'gemini-2.5-flash';
+    if (clean === 'gemini-3.8-pro') return 'gemini-2.5-pro';
+    return clean;
+  }
+
+  /**
+   * Ensure a <select> contains an option for modelId before assigning .value
+   */
+  function ensureSelectHasOption(selectEl, modelId) {
+    if (!selectEl || !modelId) return;
+    const exists = Array.from(selectEl.options).some(opt => opt.value === modelId);
+    if (!exists) {
+      const opt = document.createElement('option');
+      opt.value = modelId;
+      opt.textContent = formatModelName(modelId);
+      selectEl.appendChild(opt);
+    }
+    selectEl.value = modelId;
+  }
+
+  /**
+   * Populate a model <select> from discovered Google models and keep config.model in sync
+   */
+  function populateModelDropdown(selectEl, models, persist = false) {
+    if (!selectEl || !models || models.length === 0) return;
+    const currentSelected = normalizeModelId(config.model);
+    selectEl.innerHTML = '';
+    let matched = false;
+    for (const m of models) {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.displayName !== m.id ? `${m.displayName} (${m.id})` : formatModelName(m.id);
+      if (m.id === currentSelected) {
+        opt.selected = true;
+        matched = true;
+      }
+      selectEl.appendChild(opt);
+    }
+    if (!matched) {
+      const preferred =
+        models.find(m => m.id === 'gemini-2.5-flash') ||
+        models.find(m => m.id === 'gemini-2.0-flash') ||
+        models[0];
+      selectEl.value = preferred.id;
+      config.model = preferred.id;
+      if (persist) {
+        browser.storage.local.set({ geminiModel: config.model });
+      }
+    } else {
+      selectEl.value = currentSelected;
+      config.model = currentSelected;
+    }
+    browser.storage.local.set({ p5VibeAvailableModels: models });
+    updateModelBadge(config.model);
+  }
+
+  /**
    * Format Gemini model IDs to clean, human-readable display names
-   * e.g. 'gemini-2.0-flash' -> 'Gemini 2.0 Flash'
+   * e.g. 'gemini-2.5-flash' -> 'Gemini 2.5 Flash'
    */
   function formatModelName(modelId) {
     if (!modelId) return 'Gemini';
     const clean = modelId.replace(/^models\//, '');
+    if (clean === 'gemini-2.5-flash') return 'Gemini 2.5 Flash';
+    if (clean === 'gemini-2.5-pro') return 'Gemini 2.5 Pro';
     if (clean === 'gemini-2.0-flash') return 'Gemini 2.0 Flash';
-    if (clean === 'gemini-3.8-flash') return 'Gemini 3.8 Flash';
-    if (clean === 'gemini-3.8-pro') return 'Gemini 3.8 Pro';
     if (clean === 'gemini-1.5-flash') return 'Gemini 1.5 Flash';
     if (clean === 'gemini-1.5-pro') return 'Gemini 1.5 Pro';
     return clean
@@ -401,7 +463,7 @@
 
     // 2. Build model queue: preferred model first, then verified models
     let queue = [];
-    const base = model || 'gemini-3.8-flash';
+    const base = normalizeModelId(model) || (verified && verified.length > 0 ? verified[0].id : 'gemini-2.5-flash');
     queue.push(base);
 
     if (verified && verified.length > 0) {
@@ -413,6 +475,7 @@
     }
 
     let lastError = null;
+    let requestedModelNotFound = false;
 
     for (let modelIdx = 0; modelIdx < queue.length; modelIdx++) {
       const currentModel = queue[modelIdx];
@@ -441,6 +504,7 @@
               explanation: res.explanation,
               rawContent: res.rawContent,
               modelUsed: currentModel,
+              requestedModelNotFound,
               userInstruction: res.userInstruction,
               isTruncated: res.isTruncated
             };
@@ -459,6 +523,7 @@
 
           // If 404 / not found, do not retry this model, skip to next
           if (res.status === 404 || errMsg.includes('not found')) {
+            if (modelIdx === 0) requestedModelNotFound = true;
             break;
           }
 
@@ -1035,7 +1100,7 @@
         <div class="p5-vibe-title-group">
           <div class="p5-vibe-badge-logo">⚡</div>
           <span class="p5-vibe-title">p5.js Vibe Coder</span>
-          <span class="p5-vibe-model-tag" id="p5-vibe-model-label">Gemini 2.0 Flash</span>
+          <span class="p5-vibe-model-tag" id="p5-vibe-model-label">Gemini 2.5 Flash</span>
         </div>
         <div class="p5-vibe-actions">
           <button class="p5-vibe-icon-btn p5-vibe-btn-info" id="p5-vibe-btn-info" title="${t('btnInfoTitle')}"><i>i</i></button>
@@ -1093,8 +1158,9 @@
               <button type="button" class="p5-vibe-btn-refresh-models" id="p5-vibe-btn-refresh-models" title="${t('refreshModelsTitle')}">${t('refreshModelsBtn')}</button>
             </div>
             <select id="p5-vibe-model-select" class="p5-vibe-select">
+              <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+              <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
               <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
-              <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
             </select>
             <span id="p5-vibe-model-info" style="font-size: 10px; color: var(--p5-vibe-text-muted); margin-top: 2px;"></span>
           </div>
@@ -1714,22 +1780,7 @@
 
     function updateDropdown(models) {
       if (!modelSelect || !models || models.length === 0) return;
-      const currentSelected = config.model;
-      modelSelect.innerHTML = '';
-      for (const m of models) {
-        const opt = document.createElement('option');
-        opt.value = m.id;
-        opt.textContent = m.displayName !== m.id ? `${m.displayName} (${m.id})` : formatModelName(m.id);
-        if (m.id === currentSelected) {
-          opt.selected = true;
-        }
-        modelSelect.appendChild(opt);
-      }
-      if (!modelSelect.value) {
-        modelSelect.value = models[0].id;
-        config.model = models[0].id;
-      }
-      updateModelBadge(config.model);
+      populateModelDropdown(modelSelect, models, true);
       saveSettings();
     }
 
@@ -2062,6 +2113,13 @@
         timestamp: getCurrentTime()
       });
 
+      // Always honor the currently selected model in the dropdown
+      if (modelSelect && modelSelect.value && modelSelect.value !== config.model) {
+        config.model = normalizeModelId(modelSelect.value);
+        updateModelBadge(config.model);
+        saveSettings();
+      }
+
       isGenerating = true;
       btnGenerate.disabled = true;
       panel.querySelector('#p5-vibe-gen-icon').innerHTML = '<span class="p5-vibe-spinner"></span>';
@@ -2100,6 +2158,11 @@
         if (response && response.success && (response.hasCode || response.explanation)) {
           // Keep header badge updated with the exact model used
           if (response.modelUsed) {
+            if (response.requestedModelNotFound && response.modelUsed !== config.model) {
+              config.model = response.modelUsed;
+              ensureSelectHasOption(modelSelect, config.model);
+              saveSettings();
+            }
             updateModelBadge(response.modelUsed);
           }
 
@@ -2261,6 +2324,18 @@
         }
       }
 
+      if (data.geminiModel) {
+        const m = normalizeModelId(data.geminiModel);
+        if (m) {
+          config.model = m;
+          if (m !== data.geminiModel) {
+            browser.storage.local.set({ geminiModel: m });
+          }
+          ensureSelectHasOption(modelSelect, m);
+        }
+      }
+      updateModelBadge(config.model);
+
       if (data.geminiApiKey) {
         config.apiKey = data.geminiApiKey;
         if (keyInput) keyInput.value = data.geminiApiKey;
@@ -2269,38 +2344,10 @@
             config.availableModels = models;
             const modelInfo = document.getElementById('p5-vibe-model-info');
             if (modelInfo) modelInfo.textContent = t('modelInfoActive', models.length);
-            if (modelSelect) {
-              const current = config.model;
-              modelSelect.innerHTML = '';
-              for (const m of models) {
-                const opt = document.createElement('option');
-                opt.value = m.id;
-                opt.textContent = m.displayName !== m.id ? `${m.displayName} (${m.id})` : m.id;
-                if (m.id === current) opt.selected = true;
-                modelSelect.appendChild(opt);
-              }
-              if (!modelSelect.value) {
-                modelSelect.value = models[0].id;
-                config.model = models[0].id;
-              }
-              updateModelBadge(config.model);
-            }
+            populateModelDropdown(modelSelect, models, true);
           }
         });
       }
-
-      if (data.geminiModel) {
-        let m = data.geminiModel;
-        // Migrate deprecated model names automatically
-        if (m.includes('2.5-flash')) m = 'gemini-2.0-flash';
-        if (m.includes('2.5-pro')) m = 'gemini-3.8-pro';
-        config.model = m;
-        if (m !== data.geminiModel) {
-          browser.storage.local.set({ geminiModel: m });
-        }
-        if (modelSelect) modelSelect.value = m;
-      }
-      updateModelBadge(config.model);
 
       if (data.p5VibePosition && panel) {
         if (data.p5VibePosition.left) panel.style.left = data.p5VibePosition.left;
@@ -2325,11 +2372,19 @@
         const keyInput = document.getElementById('p5-vibe-key-input');
         if (keyInput) keyInput.value = config.apiKey;
       }
-      if (changes.geminiModel && changes.geminiModel.newValue !== undefined) {
-        config.model = changes.geminiModel.newValue;
-        const modelSelect = document.getElementById('p5-vibe-model-select');
-        if (modelSelect) modelSelect.value = config.model;
-        updateModelBadge(config.model);
+      if (changes.geminiModel && changes.geminiModel.newValue) {
+        const nextModel = normalizeModelId(changes.geminiModel.newValue);
+        if (nextModel) {
+          config.model = nextModel;
+          const modelSelect = document.getElementById('p5-vibe-model-select');
+          ensureSelectHasOption(modelSelect, config.model);
+          updateModelBadge(config.model);
+        }
+      }
+      if (changes.p5VibeMaxTokens && changes.p5VibeMaxTokens.newValue !== undefined) {
+        config.maxTokens = parseInt(changes.p5VibeMaxTokens.newValue, 10) || 16384;
+        const tokensSelect = document.getElementById('p5-vibe-tokens-select');
+        if (tokensSelect) tokensSelect.value = String(config.maxTokens);
       }
       if (changes.p5VibeAutoRun && typeof changes.p5VibeAutoRun.newValue === 'boolean') {
         config.autoRun = changes.p5VibeAutoRun.newValue;

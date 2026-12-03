@@ -32,10 +32,9 @@ const POPUP_I18N = {
       '65536': '65.536 Tokens (Maximum)'
     },
     models: {
-      'gemini-2.0-flash': 'Gemini 2.0 Flash (Sehr stabil & schnell – Empfohlen)',
-      'gemini-3.8-flash': 'Gemini 3.8 Flash (Neueste Generation)',
-      'gemini-1.5-flash': 'Gemini 1.5 Flash (Klassisch)',
-      'gemini-3.8-pro': 'Gemini 3.8 Pro'
+      'gemini-2.5-flash': 'Gemini 2.5 Flash (Schnell & zuverlässig – Empfohlen)',
+      'gemini-2.5-pro': 'Gemini 2.5 Pro (Komplexe Sketche)',
+      'gemini-2.0-flash': 'Gemini 2.0 Flash'
     }
   },
   en: {
@@ -63,10 +62,9 @@ const POPUP_I18N = {
       '65536': '65,536 tokens (Maximum)'
     },
     models: {
-      'gemini-2.0-flash': 'Gemini 2.0 Flash (Fast & reliable – Recommended)',
-      'gemini-3.8-flash': 'Gemini 3.8 Flash (Latest generation)',
-      'gemini-1.5-flash': 'Gemini 1.5 Flash (Classic)',
-      'gemini-3.8-pro': 'Gemini 3.8 Pro'
+      'gemini-2.5-flash': 'Gemini 2.5 Flash (Fast & reliable – Recommended)',
+      'gemini-2.5-pro': 'Gemini 2.5 Pro (Complex sketches)',
+      'gemini-2.0-flash': 'Gemini 2.0 Flash'
     }
   }
 };
@@ -162,9 +160,50 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  function normalizeModelId(modelId) {
+    if (!modelId || typeof modelId !== 'string') return '';
+    const clean = modelId.trim().replace(/^models\//, '');
+    if (clean === 'gemini-3.8-flash') return 'gemini-2.5-flash';
+    if (clean === 'gemini-3.8-pro') return 'gemini-2.5-pro';
+    return clean;
+  }
+
+  function ensureOptionAndSelect(selectEl, modelId, displayName) {
+    if (!selectEl || !modelId) return;
+    const exists = Array.from(selectEl.options).some(opt => opt.value === modelId);
+    if (!exists) {
+      const opt = document.createElement('option');
+      opt.value = modelId;
+      opt.textContent = displayName && displayName !== modelId ? `${displayName} (${modelId})` : modelId;
+      selectEl.appendChild(opt);
+    }
+    selectEl.value = modelId;
+  }
+
+  function populatePopupModels(models, selectedModel) {
+    if (!modelSelect || !Array.isArray(models) || models.length === 0) return;
+    const target = normalizeModelId(selectedModel || modelSelect.value);
+    modelSelect.innerHTML = '';
+    for (const m of models) {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.displayName && m.displayName !== m.id ? `${m.displayName} (${m.id})` : m.id;
+      modelSelect.appendChild(opt);
+    }
+    if (target) {
+      ensureOptionAndSelect(modelSelect, target);
+    }
+  }
+
   // Load existing settings
   try {
-    const data = await browser.storage.local.get(['geminiApiKey', 'geminiModel', 'p5VibeLang', 'p5VibeMaxTokens']);
+    const data = await browser.storage.local.get([
+      'geminiApiKey',
+      'geminiModel',
+      'p5VibeLang',
+      'p5VibeMaxTokens',
+      'p5VibeAvailableModels'
+    ]);
 
     if (data.p5VibeLang === 'en' || data.p5VibeLang === 'de') {
       currentLang = data.p5VibeLang;
@@ -180,19 +219,39 @@ document.addEventListener('DOMContentLoaded', async () => {
       tokensSelect.value = String(data.p5VibeMaxTokens);
     }
 
+    if (Array.isArray(data.p5VibeAvailableModels) && data.p5VibeAvailableModels.length > 0) {
+      populatePopupModels(data.p5VibeAvailableModels, data.geminiModel);
+    }
+
     if (data.geminiModel) {
-      let m = data.geminiModel;
-      if (m.includes('2.5-flash')) m = 'gemini-2.0-flash';
-      if (m.includes('2.5-pro')) m = 'gemini-3.8-pro';
-      modelSelect.value = m;
-      if (m !== data.geminiModel) {
-        browser.storage.local.set({ geminiModel: m });
+      const m = normalizeModelId(data.geminiModel);
+      if (m) {
+        ensureOptionAndSelect(modelSelect, m);
+        if (m !== data.geminiModel) {
+          browser.storage.local.set({ geminiModel: m });
+        }
       }
     }
 
     applyPopupLanguage(currentLang);
   } catch (err) {
     console.error('Error loading popup settings:', err);
+  }
+
+  // Auto-save model & tokens immediately on change (matches in-page panel behavior)
+  if (modelSelect) {
+    modelSelect.addEventListener('change', () => {
+      if (modelSelect.value) {
+        browser.storage.local.set({ geminiModel: modelSelect.value });
+      }
+    });
+  }
+
+  if (tokensSelect) {
+    tokensSelect.addEventListener('change', () => {
+      const maxTokens = parseInt(tokensSelect.value, 10) || 16384;
+      browser.storage.local.set({ p5VibeMaxTokens: maxTokens });
+    });
   }
 
   // Language change handler
@@ -222,7 +281,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   btnSave.addEventListener('click', async () => {
     const t = POPUP_I18N[currentLang];
     const apiKey = keyInput.value.trim();
-    const model = modelSelect.value;
+    const model = normalizeModelId(modelSelect.value) || 'gemini-2.5-flash';
     const lang = langSelect ? langSelect.value : currentLang;
     const maxTokens = tokensSelect ? (parseInt(tokensSelect.value, 10) || 16384) : 16384;
 
@@ -257,8 +316,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         keyInput.value = changes.geminiApiKey.newValue;
         updateStatus(!!keyInput.value.trim());
       }
-      if (changes.geminiModel && changes.geminiModel.newValue !== undefined) {
-        modelSelect.value = changes.geminiModel.newValue;
+      if (changes.geminiModel && changes.geminiModel.newValue) {
+        ensureOptionAndSelect(modelSelect, normalizeModelId(changes.geminiModel.newValue));
+      }
+      if (changes.p5VibeAvailableModels && Array.isArray(changes.p5VibeAvailableModels.newValue)) {
+        populatePopupModels(changes.p5VibeAvailableModels.newValue, modelSelect.value);
       }
       if (changes.p5VibeMaxTokens && changes.p5VibeMaxTokens.newValue !== undefined && tokensSelect) {
         tokensSelect.value = String(changes.p5VibeMaxTokens.newValue);

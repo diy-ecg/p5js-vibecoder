@@ -14,7 +14,7 @@ try {
 }
 
 const transformer = globalThis.__p5VibeAiTransformer;
-const DEFAULT_MODEL = 'gemini-2.0-flash';
+const DEFAULT_MODEL = 'gemini-2.5-flash';
 
 // Listen for messages from content script and popup (Universal Promise & sendResponse handler)
 browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -73,11 +73,11 @@ async function handleGenerateCode({ prompt, currentCode, mode, apiKey, model, ch
   }
 
   let baseModel = model || DEFAULT_MODEL;
-  if (baseModel.includes('2.5-flash')) baseModel = 'gemini-2.0-flash';
-  if (baseModel.includes('2.5-pro')) baseModel = 'gemini-3.8-pro';
+  if (baseModel === 'gemini-3.8-flash') baseModel = 'gemini-2.5-flash';
+  if (baseModel === 'gemini-3.8-pro') baseModel = 'gemini-2.5-pro';
 
   const cascade = [baseModel];
-  for (const alt of ['gemini-2.0-flash', 'gemini-3.8-flash']) {
+  for (const alt of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
     if (!cascade.includes(alt)) cascade.push(alt);
   }
 
