@@ -183,7 +183,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function populatePopupModels(models, selectedModel) {
     if (!modelSelect || !Array.isArray(models) || models.length === 0) return;
     const target = normalizeModelId(selectedModel || modelSelect.value);
-    modelSelect.innerHTML = '';
+    modelSelect.replaceChildren();
     for (const m of models) {
       const opt = document.createElement('option');
       opt.value = m.id;

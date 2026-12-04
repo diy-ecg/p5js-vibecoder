@@ -247,7 +247,7 @@
   function populateModelDropdown(selectEl, models, persist = false) {
     if (!selectEl || !models || models.length === 0) return;
     const currentSelected = normalizeModelId(config.model);
-    selectEl.innerHTML = '';
+    selectEl.replaceChildren();
     let matched = false;
     for (const m of models) {
       const opt = document.createElement('option');
@@ -1082,7 +1082,11 @@
     const pill = document.createElement('div');
     pill.id = 'p5-vibe-pill';
     pill.className = 'visible';
-    pill.innerHTML = `<span>⚡</span> <span>p5.js Vibe Coder</span>`;
+    const pillIcon = document.createElement('span');
+    pillIcon.textContent = '⚡';
+    const pillText = document.createElement('span');
+    pillText.textContent = 'p5.js Vibe Coder';
+    pill.append(pillIcon, document.createTextNode(' '), pillText);
     pill.title = t('pillTitle');
     document.body.appendChild(pill);
 
@@ -1095,190 +1099,208 @@
       ? (browser.runtime.getManifest()?.version || '1.0.0')
       : '1.0.0';
 
-    panel.innerHTML = `
-      <div class="p5-vibe-header" id="p5-vibe-drag-header">
-        <div class="p5-vibe-title-group">
-          <div class="p5-vibe-badge-logo">⚡</div>
-          <span class="p5-vibe-title">p5.js Vibe Coder</span>
-          <span class="p5-vibe-model-tag" id="p5-vibe-model-label">Gemini 2.5 Flash</span>
-        </div>
-        <div class="p5-vibe-actions">
-          <button class="p5-vibe-icon-btn p5-vibe-btn-info" id="p5-vibe-btn-info" title="${t('btnInfoTitle')}"><i>i</i></button>
-          <button class="p5-vibe-icon-btn" id="p5-vibe-btn-settings" title="${t('btnSettingsTitle')}">⚙</button>
-          <button class="p5-vibe-icon-btn" id="p5-vibe-btn-minimize" title="${t('btnMinimizeTitle')}">−</button>
-        </div>
-      </div>
+    // Safe DOM element builder (avoids innerHTML / HTML string parsing completely)
+    function el(tag, attrs = {}, ...children) {
+      const node = document.createElement(tag);
+      for (const [key, val] of Object.entries(attrs || {})) {
+        if (val === undefined || val === null || val === false) continue;
+        if (key === 'className') {
+          node.className = val;
+        } else if (key === 'style' && typeof val === 'string') {
+          node.style.cssText = val;
+        } else if (val === true) {
+          node.setAttribute(key, '');
+          if (key in node) node[key] = true;
+        } else {
+          node.setAttribute(key, String(val));
+        }
+      }
+      for (const child of children) {
+        if (child === undefined || child === null) continue;
+        if (typeof child === 'string' || typeof child === 'number') {
+          node.appendChild(document.createTextNode(String(child)));
+        } else {
+          node.appendChild(child);
+        }
+      }
+      return node;
+    }
 
-      <div class="p5-vibe-body">
-        <!-- Info Drawer -->
-        <div class="p5-vibe-info-drawer" id="p5-vibe-info-drawer">
-          <div class="p5-vibe-info-header">
-            <div class="p5-vibe-info-title-wrap">
-              <span class="p5-vibe-info-title">p5.js Vibe Coder</span>
-              <span class="p5-vibe-info-version">v${extVersion}</span>
-            </div>
-            <button type="button" class="p5-vibe-info-close" id="p5-vibe-btn-info-close" title="${t('btnInfoCloseTitle')}">×</button>
-          </div>
-          <div class="p5-vibe-info-body">
-            <div class="p5-vibe-info-row">
-              <span class="p5-vibe-info-label" id="p5-vibe-label-manual">${t('infoManualLabel')}</span>
-              <a href="https://diy-ecg.org/p5js-vibecoder/" target="_blank" rel="noopener noreferrer" class="p5-vibe-info-link" id="p5-vibe-link-manual">${t('infoManualLink')}</a>
-            </div>
-            <div class="p5-vibe-info-row">
-              <span class="p5-vibe-info-label" id="p5-vibe-label-contact">${t('infoContactLabel')}</span>
-              <a href="mailto:info@diy-ecg.org" class="p5-vibe-info-link">info@diy-ecg.org</a>
-            </div>
-            <div class="p5-vibe-info-row">
-              <span class="p5-vibe-info-label" id="p5-vibe-label-license">${t('infoLicenseLabel')}</span>
-              <span class="p5-vibe-info-val" id="p5-vibe-val-license">${t('infoLicenseValue')}</span>
-            </div>
-            <div class="p5-vibe-info-row">
-              <span class="p5-vibe-info-label" id="p5-vibe-label-repo">${t('infoRepoLabel')}</span>
-              <a href="https://github.com/diy-ecg/p5js-vibecoder" target="_blank" rel="noopener noreferrer" class="p5-vibe-info-link">GitHub Repo ↗</a>
-            </div>
-          </div>
-        </div>
+    const header = el('div', { className: 'p5-vibe-header', id: 'p5-vibe-drag-header' },
+      el('div', { className: 'p5-vibe-title-group' },
+        el('div', { className: 'p5-vibe-badge-logo' }, '⚡'),
+        el('span', { className: 'p5-vibe-title' }, 'p5.js Vibe Coder'),
+        el('span', { className: 'p5-vibe-model-tag', id: 'p5-vibe-model-label' }, 'Gemini 2.5 Flash')
+      ),
+      el('div', { className: 'p5-vibe-actions' },
+        el('button', { className: 'p5-vibe-icon-btn p5-vibe-btn-info', id: 'p5-vibe-btn-info' }, el('i', {}, 'i')),
+        el('button', { className: 'p5-vibe-icon-btn', id: 'p5-vibe-btn-settings' }, '⚙'),
+        el('button', { className: 'p5-vibe-icon-btn', id: 'p5-vibe-btn-minimize' }, '−')
+      )
+    );
 
-        <!-- Settings Drawer -->
-        <div class="p5-vibe-settings" id="p5-vibe-settings-drawer">
-          <div class="p5-vibe-field">
-            <label for="p5-vibe-key-input" id="p5-vibe-label-key">${t('apiKeyLabel')}</label>
-            <div class="p5-vibe-input-wrapper">
-              <input type="password" id="p5-vibe-key-input" class="p5-vibe-input" placeholder="AIzaSy..." spellcheck="false" autocomplete="off" />
-              <button type="button" class="p5-vibe-input-toggle" id="p5-vibe-toggle-key" title="${t('showPassword')}">👁</button>
-            </div>
-            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="p5-vibe-settings-link" id="p5-vibe-settings-link">
-              ${t('getKeyLink')}
-            </a>
-          </div>
+    const infoDrawerEl = el('div', { className: 'p5-vibe-info-drawer', id: 'p5-vibe-info-drawer' },
+      el('div', { className: 'p5-vibe-info-header' },
+        el('div', { className: 'p5-vibe-info-title-wrap' },
+          el('span', { className: 'p5-vibe-info-title' }, 'p5.js Vibe Coder'),
+          el('span', { className: 'p5-vibe-info-version', id: 'p5-vibe-info-version' }, `v${extVersion}`)
+        ),
+        el('button', { type: 'button', className: 'p5-vibe-info-close', id: 'p5-vibe-btn-info-close' }, '×')
+      ),
+      el('div', { className: 'p5-vibe-info-body' },
+        el('div', { className: 'p5-vibe-info-row' },
+          el('span', { className: 'p5-vibe-info-label', id: 'p5-vibe-label-manual' }),
+          el('a', { href: 'https://diy-ecg.org/p5js-vibecoder/', target: '_blank', rel: 'noopener noreferrer', className: 'p5-vibe-info-link', id: 'p5-vibe-link-manual' })
+        ),
+        el('div', { className: 'p5-vibe-info-row' },
+          el('span', { className: 'p5-vibe-info-label', id: 'p5-vibe-label-contact' }),
+          el('a', { href: 'mailto:info@diy-ecg.org', className: 'p5-vibe-info-link' }, 'info@diy-ecg.org')
+        ),
+        el('div', { className: 'p5-vibe-info-row' },
+          el('span', { className: 'p5-vibe-info-label', id: 'p5-vibe-label-license' }),
+          el('span', { className: 'p5-vibe-info-val', id: 'p5-vibe-val-license' })
+        ),
+        el('div', { className: 'p5-vibe-info-row' },
+          el('span', { className: 'p5-vibe-info-label', id: 'p5-vibe-label-repo' }),
+          el('a', { href: 'https://github.com/diy-ecg/p5js-vibecoder', target: '_blank', rel: 'noopener noreferrer', className: 'p5-vibe-info-link' }, 'GitHub Repo ↗')
+        )
+      )
+    );
 
-          <div class="p5-vibe-field">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
-              <label for="p5-vibe-model-select" id="p5-vibe-label-model">${t('modelLabel')}</label>
-              <button type="button" class="p5-vibe-btn-refresh-models" id="p5-vibe-btn-refresh-models" title="${t('refreshModelsTitle')}">${t('refreshModelsBtn')}</button>
-            </div>
-            <select id="p5-vibe-model-select" class="p5-vibe-select">
-              <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-              <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
-              <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
-            </select>
-            <span id="p5-vibe-model-info" style="font-size: 10px; color: var(--p5-vibe-text-muted); margin-top: 2px;"></span>
-          </div>
+    const settingsDrawerEl = el('div', { className: 'p5-vibe-settings', id: 'p5-vibe-settings-drawer' },
+      el('div', { className: 'p5-vibe-field' },
+        el('label', { for: 'p5-vibe-key-input', id: 'p5-vibe-label-key' }),
+        el('div', { className: 'p5-vibe-input-wrapper' },
+          el('input', { type: 'password', id: 'p5-vibe-key-input', className: 'p5-vibe-input', placeholder: 'AIzaSy...', spellcheck: 'false', autocomplete: 'off' }),
+          el('button', { type: 'button', className: 'p5-vibe-input-toggle', id: 'p5-vibe-toggle-key' }, '👁')
+        ),
+        el('a', { href: 'https://aistudio.google.com/app/apikey', target: '_blank', rel: 'noopener noreferrer', className: 'p5-vibe-settings-link', id: 'p5-vibe-settings-link' })
+      ),
+      el('div', { className: 'p5-vibe-field' },
+        el('div', { style: 'display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;' },
+          el('label', { for: 'p5-vibe-model-select', id: 'p5-vibe-label-model' }),
+          el('button', { type: 'button', className: 'p5-vibe-btn-refresh-models', id: 'p5-vibe-btn-refresh-models' })
+        ),
+        el('select', { id: 'p5-vibe-model-select', className: 'p5-vibe-select' },
+          el('option', { value: 'gemini-2.5-flash' }, 'Gemini 2.5 Flash'),
+          el('option', { value: 'gemini-2.5-pro' }, 'Gemini 2.5 Pro'),
+          el('option', { value: 'gemini-2.0-flash' }, 'Gemini 2.0 Flash')
+        ),
+        el('span', { id: 'p5-vibe-model-info', style: 'font-size: 10px; color: var(--p5-vibe-text-muted); margin-top: 2px;' })
+      ),
+      el('div', { className: 'p5-vibe-field' },
+        el('label', { for: 'p5-vibe-lang-select', id: 'p5-vibe-label-lang' }),
+        el('select', { id: 'p5-vibe-lang-select', className: 'p5-vibe-select' },
+          el('option', { value: 'en' }, '🇬🇧 English'),
+          el('option', { value: 'de' }, '🇩🇪 Deutsch')
+        )
+      ),
+      el('div', { className: 'p5-vibe-field' },
+        el('label', { for: 'p5-vibe-tokens-select', id: 'p5-vibe-label-tokens' }),
+        el('select', { id: 'p5-vibe-tokens-select', className: 'p5-vibe-select' },
+          el('option', { value: '8192' }, '8,192 tokens'),
+          el('option', { value: '16384', selected: true }, '16,384 tokens'),
+          el('option', { value: '32768' }, '32,768 tokens'),
+          el('option', { value: '65536' }, '65,536 tokens')
+        )
+      )
+    );
 
-          <div class="p5-vibe-field">
-            <label for="p5-vibe-lang-select" id="p5-vibe-label-lang">${t('languageLabel')}</label>
-            <select id="p5-vibe-lang-select" class="p5-vibe-select">
-              <option value="en">🇬🇧 English</option>
-              <option value="de">🇩🇪 Deutsch</option>
-            </select>
-          </div>
+    const promptHeaderEl = el('div', { className: 'p5-vibe-prompt-header' },
+      el('div', { className: 'p5-vibe-prompt-label-group' },
+        el('span', { id: 'p5-vibe-chat-indicator', className: 'p5-vibe-chat-pill' })
+      ),
+      el('div', { className: 'p5-vibe-prompt-tools' },
+        el('button', { type: 'button', className: 'p5-vibe-btn-chat-toggle', id: 'p5-vibe-btn-chat-toggle' },
+          '💬 ',
+          el('span', { className: 'p5-vibe-chat-toggle-badge', id: 'p5-vibe-chat-unread-badge', style: 'display: none;' })
+        ),
+        el('label', { className: 'p5-vibe-switch' },
+          el('input', { type: 'checkbox', id: 'p5-vibe-autorun-toggle', checked: true }),
+          el('span', { className: 'p5-vibe-switch-slider' }),
+          el('span', { className: 'p5-vibe-switch-text' })
+        ),
+        el('button', { type: 'button', className: 'p5-vibe-btn-history', id: 'p5-vibe-btn-history' })
+      )
+    );
 
-          <div class="p5-vibe-field">
-            <label for="p5-vibe-tokens-select" id="p5-vibe-label-tokens">${t('maxTokensLabel')}</label>
-            <select id="p5-vibe-tokens-select" class="p5-vibe-select">
-              <option value="8192">${t('maxTokensOpt8k')}</option>
-              <option value="16384" selected>${t('maxTokensOpt16k')}</option>
-              <option value="32768">${t('maxTokensOpt32k')}</option>
-              <option value="65536">${t('maxTokensOpt64k')}</option>
-            </select>
-          </div>
-        </div>
+    const chatDrawerEl = el('div', { className: 'p5-vibe-chat-drawer', id: 'p5-vibe-chat-drawer' },
+      el('div', { className: 'p5-vibe-chat-header' },
+        el('div', { className: 'p5-vibe-chat-title-group' },
+          el('span', { className: 'p5-vibe-chat-header-title', id: 'p5-vibe-chat-header-title' }),
+          el('span', { className: 'p5-vibe-chat-count', id: 'p5-vibe-chat-count' })
+        ),
+        el('div', { className: 'p5-vibe-chat-actions' },
+          el('button', { type: 'button', className: 'p5-vibe-btn-clear-chat', id: 'p5-vibe-btn-clear-chat' }),
+          el('button', { type: 'button', className: 'p5-vibe-chat-close', id: 'p5-vibe-btn-chat-close' }, '×')
+        )
+      ),
+      el('div', { className: 'p5-vibe-chat-messages', id: 'p5-vibe-chat-messages' },
+        el('div', { className: 'p5-vibe-chat-empty', id: 'p5-vibe-chat-empty' })
+      )
+    );
 
-        <!-- Prompt Header with Chat Indicator, Auto-Start Switch and History Button -->
-        <div class="p5-vibe-prompt-header">
-          <div class="p5-vibe-prompt-label-group">
-            <span id="p5-vibe-chat-indicator" class="p5-vibe-chat-pill" title="${t('chatIndicatorNewTitle')}">${t('chatIndicatorNew')}</span>
-          </div>
-          <div class="p5-vibe-prompt-tools">
-            <button type="button" class="p5-vibe-btn-chat-toggle" id="p5-vibe-btn-chat-toggle" title="${t('chatToggleTitle')}">
-              💬 <span class="p5-vibe-chat-toggle-badge" id="p5-vibe-chat-unread-badge" style="display: none;"></span>
-            </button>
-            <label class="p5-vibe-switch" title="${t('autoStartTitle')}">
-              <input type="checkbox" id="p5-vibe-autorun-toggle" checked />
-              <span class="p5-vibe-switch-slider"></span>
-              <span class="p5-vibe-switch-text">${t('autoStartText')}</span>
-            </label>
-            <button type="button" class="p5-vibe-btn-history" id="p5-vibe-btn-history" title="${t('historyBtnTitle')}">
-              ${t('historyBtn', 0)}
-            </button>
-          </div>
-        </div>
+    const historyDrawerEl = el('div', { className: 'p5-vibe-history-drawer', id: 'p5-vibe-history-drawer' },
+      el('div', { className: 'p5-vibe-history-header' },
+        el('span', { id: 'p5-vibe-history-header-title' }),
+        el('button', { type: 'button', className: 'p5-vibe-btn-clear-history', id: 'p5-vibe-btn-clear-history' })
+      ),
+      el('div', { className: 'p5-vibe-history-list', id: 'p5-vibe-history-list' })
+    );
 
-        <!-- Chat Drawer (Variante A: Ausklappbarer Dialog & Erklärungen) -->
-        <div class="p5-vibe-chat-drawer" id="p5-vibe-chat-drawer">
-          <div class="p5-vibe-chat-header">
-            <div class="p5-vibe-chat-title-group">
-              <span class="p5-vibe-chat-header-title" id="p5-vibe-chat-header-title">${t('chatHeader')}</span>
-              <span class="p5-vibe-chat-count" id="p5-vibe-chat-count"></span>
-            </div>
-            <div class="p5-vibe-chat-actions">
-              <button type="button" class="p5-vibe-btn-clear-chat" id="p5-vibe-btn-clear-chat" title="${t('resetChatTitle')}">${t('chatClear')}</button>
-              <button type="button" class="p5-vibe-chat-close" id="p5-vibe-btn-chat-close" title="${t('btnInfoCloseTitle')}">×</button>
-            </div>
-          </div>
-          <div class="p5-vibe-chat-messages" id="p5-vibe-chat-messages">
-            <div class="p5-vibe-chat-empty" id="p5-vibe-chat-empty">${t('chatEmpty')}</div>
-          </div>
-        </div>
+    const errorBannerEl = el('div', { className: 'p5-vibe-error-banner', id: 'p5-vibe-error-banner', style: 'display: none;' },
+      el('div', { className: 'p5-vibe-error-header' },
+        el('span', { className: 'p5-vibe-error-badge', id: 'p5-vibe-error-badge' }),
+        el('button', { type: 'button', className: 'p5-vibe-btn-error-dismiss', id: 'p5-vibe-btn-error-dismiss' }, '×')
+      ),
+      el('div', { className: 'p5-vibe-error-text', id: 'p5-vibe-error-text' }),
+      el('div', { className: 'p5-vibe-error-actions' },
+        el('button', { type: 'button', className: 'p5-vibe-btn-error-insert', id: 'p5-vibe-btn-error-insert' },
+          '📋 ',
+          el('span', { id: 'p5-vibe-btn-error-insert-text' })
+        )
+      )
+    );
 
-        <!-- History Popover / Drawer -->
-        <div class="p5-vibe-history-drawer" id="p5-vibe-history-drawer">
-          <div class="p5-vibe-history-header">
-            <span id="p5-vibe-history-header-title">${t('historyHeader')}</span>
-            <button type="button" class="p5-vibe-btn-clear-history" id="p5-vibe-btn-clear-history">${t('historyClear')}</button>
-          </div>
-          <div class="p5-vibe-history-list" id="p5-vibe-history-list"></div>
-        </div>
+    const promptAreaEl = el('div', { className: 'p5-vibe-prompt-area' },
+      el('textarea', { id: 'p5-vibe-prompt-text', className: 'p5-vibe-textarea', rows: '3' })
+    );
 
-        <!-- Detected Console Error Banner (appears when an error is captured) -->
-        <div class="p5-vibe-error-banner" id="p5-vibe-error-banner" style="display: none;">
-          <div class="p5-vibe-error-header">
-            <span class="p5-vibe-error-badge" id="p5-vibe-error-badge">⚠️ ${t('errorBadge')}</span>
-            <button type="button" class="p5-vibe-btn-error-dismiss" id="p5-vibe-btn-error-dismiss" title="${t('dismissErrorTitle')}">×</button>
-          </div>
-          <div class="p5-vibe-error-text" id="p5-vibe-error-text"></div>
-          <div class="p5-vibe-error-actions">
-            <button type="button" class="p5-vibe-btn-error-insert" id="p5-vibe-btn-error-insert" title="${t('fixErrorBtnTitle')}">
-              📋 <span id="p5-vibe-btn-error-insert-text">${t('btnInsertError')}</span>
-            </button>
-          </div>
-        </div>
+    const footerActionsEl = el('div', { className: 'p5-vibe-footer-actions' },
+      el('button', { className: 'p5-vibe-btn-primary', id: 'p5-vibe-btn-generate' },
+        el('span', { id: 'p5-vibe-gen-icon' }, '⚡'),
+        el('span', { id: 'p5-vibe-gen-text' })
+      ),
+      el('button', { className: 'p5-vibe-btn-secondary', id: 'p5-vibe-btn-undo' })
+    );
 
-        <!-- Prompt Input -->
-        <div class="p5-vibe-prompt-area">
-          <textarea 
-            id="p5-vibe-prompt-text" 
-            class="p5-vibe-textarea" 
-            rows="3"
-          ></textarea>
-        </div>
+    const statusRowEl = el('div', { className: 'p5-vibe-status-row' },
+      el('div', { className: 'p5-vibe-status', id: 'p5-vibe-status-msg' }),
+      el('button', { type: 'button', className: 'p5-vibe-btn-secondary p5-vibe-btn-fix-error', id: 'p5-vibe-btn-fix-error' },
+        '🐛 ',
+        el('span', { id: 'p5-vibe-btn-fix-error-text' })
+      )
+    );
 
-        <!-- Action Buttons -->
-        <div class="p5-vibe-footer-actions">
-          <button class="p5-vibe-btn-primary" id="p5-vibe-btn-generate">
-            <span id="p5-vibe-gen-icon">⚡</span>
-            <span id="p5-vibe-gen-text">${t('btnGenerate')}</span>
-          </button>
-          <button class="p5-vibe-btn-secondary" id="p5-vibe-btn-undo" title="${t('undoTitleEmpty')}">
-            ${t('btnUndo')}
-          </button>
-        </div>
+    const bodyEl = el('div', { className: 'p5-vibe-body' },
+      infoDrawerEl,
+      settingsDrawerEl,
+      promptHeaderEl,
+      chatDrawerEl,
+      historyDrawerEl,
+      errorBannerEl,
+      promptAreaEl,
+      footerActionsEl,
+      statusRowEl
+    );
 
-        <!-- Status & Tool Row -->
-        <div class="p5-vibe-status-row">
-          <div class="p5-vibe-status" id="p5-vibe-status-msg">
-            ${t('statusReady')}
-          </div>
-          <button type="button" class="p5-vibe-btn-secondary p5-vibe-btn-fix-error" id="p5-vibe-btn-fix-error" title="${t('fixErrorBtnTitle')}">
-            🐛 <span id="p5-vibe-btn-fix-error-text">${t('fixErrorBtn')}</span>
-          </button>
-        </div>
-      </div>
-    `;
-
+    panel.append(header, bodyEl);
     document.body.appendChild(panel);
 
     setupEvents(panel, pill);
+    if (typeof panel.__applyLanguage === 'function') {
+      panel.__applyLanguage(config.lang);
+    }
     loadSavedSettings();
   }
 
@@ -1400,27 +1422,49 @@
       }
     };
 
-    function formatMarkdown(text) {
-      if (!text) return '';
-      let escaped = text
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+    function appendFormattedInline(parent, line) {
+      const tokenRegex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+      let lastIndex = 0;
+      let match;
+      while ((match = tokenRegex.exec(line)) !== null) {
+        if (match.index > lastIndex) {
+          parent.appendChild(document.createTextNode(line.slice(lastIndex, match.index)));
+        }
+        const token = match[0];
+        if (token.startsWith('**') && token.endsWith('**')) {
+          const strong = document.createElement('strong');
+          strong.textContent = token.slice(2, -2);
+          parent.appendChild(strong);
+        } else if (token.startsWith('*') && token.endsWith('*')) {
+          const em = document.createElement('em');
+          em.textContent = token.slice(1, -1);
+          parent.appendChild(em);
+        } else if (token.startsWith('`') && token.endsWith('`')) {
+          const code = document.createElement('code');
+          code.className = 'p5-vibe-chat-inline-code';
+          code.textContent = token.slice(1, -1);
+          parent.appendChild(code);
+        }
+        lastIndex = tokenRegex.lastIndex;
+      }
+      if (lastIndex < line.length) {
+        parent.appendChild(document.createTextNode(line.slice(lastIndex)));
+      }
+    }
 
-      // Bold: **text**
-      escaped = escaped.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-
-      // Italic: *text* or _text_
-      escaped = escaped.replace(/\*(.*?)\*/g, '<em>$1</em>');
-
-      // Inline code: `code`
-      escaped = escaped.replace(/`([^`]+)`/g, '<code class="p5-vibe-chat-inline-code">$1</code>');
-
-      // Paragraphs and line breaks
-      const paragraphs = escaped.split(/\n\n+/);
-      return paragraphs.map(p => `<p>${p.replace(/\n/g, '<br/>')}</p>`).join('');
+    function renderMarkdownToElement(container, text) {
+      container.replaceChildren();
+      if (!text) return;
+      const paragraphs = text.split(/\n\n+/);
+      for (const para of paragraphs) {
+        const p = document.createElement('p');
+        const lines = para.split('\n');
+        lines.forEach((line, idx) => {
+          if (idx > 0) p.appendChild(document.createElement('br'));
+          appendFormattedInline(p, line);
+        });
+        container.appendChild(p);
+      }
     }
 
     function getCurrentTime() {
@@ -1435,10 +1479,14 @@
 
     function renderChatMessages() {
       if (!chatMessagesContainer) return;
-      chatMessagesContainer.innerHTML = '';
+      chatMessagesContainer.replaceChildren();
 
       if (chatMessages.length === 0) {
-        chatMessagesContainer.innerHTML = `<div class="p5-vibe-chat-empty" id="p5-vibe-chat-empty">${t('chatEmpty')}</div>`;
+        const emptyDiv = document.createElement('div');
+        emptyDiv.className = 'p5-vibe-chat-empty';
+        emptyDiv.id = 'p5-vibe-chat-empty';
+        emptyDiv.textContent = t('chatEmpty');
+        chatMessagesContainer.appendChild(emptyDiv);
         if (chatCountEl) chatCountEl.textContent = '';
         return;
       }
@@ -1498,7 +1546,7 @@
 
         const content = document.createElement('div');
         content.className = 'p5-vibe-chat-bubble-content';
-        content.innerHTML = formatMarkdown(msg.text);
+        renderMarkdownToElement(content, msg.text);
         bubble.appendChild(content);
 
         chatMessagesContainer.appendChild(bubble);
@@ -1597,12 +1645,19 @@
       if (labelTokens) labelTokens.textContent = t('maxTokensLabel');
       if (tokensSelect) {
         const curTokensVal = tokensSelect.value;
-        tokensSelect.innerHTML = `
-          <option value="8192">${t('maxTokensOpt8k')}</option>
-          <option value="16384">${t('maxTokensOpt16k')}</option>
-          <option value="32768">${t('maxTokensOpt32k')}</option>
-          <option value="65536">${t('maxTokensOpt64k')}</option>
-        `;
+        tokensSelect.replaceChildren();
+        const tokenOptions = [
+          { value: '8192', label: t('maxTokensOpt8k') },
+          { value: '16384', label: t('maxTokensOpt16k') },
+          { value: '32768', label: t('maxTokensOpt32k') },
+          { value: '65536', label: t('maxTokensOpt64k') }
+        ];
+        for (const item of tokenOptions) {
+          const opt = document.createElement('option');
+          opt.value = item.value;
+          opt.textContent = item.label;
+          tokensSelect.appendChild(opt);
+        }
         if (curTokensVal) tokensSelect.value = curTokensVal;
       }
 
@@ -1642,7 +1697,7 @@
       if (btnUndo) btnUndo.textContent = t('btnUndo');
       updateUndoButtonState();
 
-      if (statusMsg && (statusMsg.textContent.includes('Bereit') || statusMsg.textContent.includes('Ready'))) {
+      if (statusMsg && (!statusMsg.textContent.trim() || statusMsg.textContent.includes('Bereit') || statusMsg.textContent.includes('Ready'))) {
         statusMsg.textContent = t('statusReady');
       }
     }
@@ -1859,20 +1914,24 @@
       const turnPairs = Math.floor(chatSession.length / 2);
       if (turnPairs === 0) {
         chatIndicator.className = 'p5-vibe-chat-pill';
-        chatIndicator.innerHTML = t('chatIndicatorNew');
+        chatIndicator.textContent = t('chatIndicatorNew');
         chatIndicator.title = t('chatIndicatorNewTitle');
       } else {
         chatIndicator.className = 'p5-vibe-chat-pill active';
-        chatIndicator.innerHTML = `${t('chatIndicatorActive', turnPairs)} <button type="button" class="p5-vibe-btn-reset-chat" id="p5-vibe-btn-reset-chat" title="${t('resetChatTitle')}">×</button>`;
+        chatIndicator.replaceChildren();
+        chatIndicator.appendChild(document.createTextNode(`${t('chatIndicatorActive', turnPairs)} `));
+        const btnReset = document.createElement('button');
+        btnReset.type = 'button';
+        btnReset.className = 'p5-vibe-btn-reset-chat';
+        btnReset.id = 'p5-vibe-btn-reset-chat';
+        btnReset.title = t('resetChatTitle');
+        btnReset.textContent = '×';
+        btnReset.addEventListener('click', (e) => {
+          e.stopPropagation();
+          resetChatSession();
+        });
+        chatIndicator.appendChild(btnReset);
         chatIndicator.title = t('chatIndicatorActiveTitle', turnPairs);
-
-        const btnReset = chatIndicator.querySelector('#p5-vibe-btn-reset-chat');
-        if (btnReset) {
-          btnReset.addEventListener('click', (e) => {
-            e.stopPropagation();
-            resetChatSession();
-          });
-        }
       }
     }
 
@@ -1914,15 +1973,18 @@
     function updateHistoryButton() {
       if (!btnHistory) return;
       btnHistory.title = t('historyBtnTitle');
-      btnHistory.innerHTML = `${t('historyBtn', promptHistory.length)}`;
+      btnHistory.textContent = t('historyBtn', promptHistory.length);
     }
 
     function renderHistoryList() {
       updateHistoryButton();
       if (!historyList) return;
-      historyList.innerHTML = '';
+      historyList.replaceChildren();
       if (promptHistory.length === 0) {
-        historyList.innerHTML = `<div class="p5-vibe-history-empty">${t('historyEmpty')}</div>`;
+        const emptyEl = document.createElement('div');
+        emptyEl.className = 'p5-vibe-history-empty';
+        emptyEl.textContent = t('historyEmpty');
+        historyList.appendChild(emptyEl);
         return;
       }
       promptHistory.forEach((item, idx) => {
@@ -2072,7 +2134,10 @@
     function setStatus(text, type = 'info') {
       statusMsg.className = `p5-vibe-status ${type}`;
       if (type === 'loading') {
-        statusMsg.innerHTML = `<span class="p5-vibe-spinner"></span> ${text}`;
+        statusMsg.replaceChildren();
+        const spinner = document.createElement('span');
+        spinner.className = 'p5-vibe-spinner';
+        statusMsg.append(spinner, document.createTextNode(` ${text}`));
       } else {
         statusMsg.textContent = text;
       }
@@ -2122,7 +2187,13 @@
 
       isGenerating = true;
       btnGenerate.disabled = true;
-      panel.querySelector('#p5-vibe-gen-icon').innerHTML = '<span class="p5-vibe-spinner"></span>';
+      const genIconEl = panel.querySelector('#p5-vibe-gen-icon');
+      if (genIconEl) {
+        genIconEl.replaceChildren();
+        const btnSpinner = document.createElement('span');
+        btnSpinner.className = 'p5-vibe-spinner';
+        genIconEl.appendChild(btnSpinner);
+      }
       panel.querySelector('#p5-vibe-gen-text').textContent = t('btnGenerating');
       setStatus(t('statusThinking', formatModelName(config.model)), 'loading');
 
@@ -2320,7 +2391,7 @@
         promptHistory = data.p5VibePromptHistory;
         const btnHistory = document.getElementById('p5-vibe-btn-history');
         if (btnHistory) {
-          btnHistory.innerHTML = `${t('historyBtn', promptHistory.length)}`;
+          btnHistory.textContent = t('historyBtn', promptHistory.length);
         }
       }
 
